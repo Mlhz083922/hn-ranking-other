@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var V = "28840790e3eb";
+  var V = "a9bf61a52e37";
 
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.from(document.querySelectorAll(s)); }
@@ -59,9 +59,10 @@
       var rest = prefixed ? parts.slice(1).join("/") : fileParam;
       // 汇总报告：dir=output（或无 dir）且文件名形如 榜单分析汇总_*.xlsx → reports
       // 榜单原始文件：dir=raw → raw
+      // 映射到预解析的 JSON.gz（体积省 93%），由覆盖后的 XlsxReader.readFile 消费
       var isReport = dirKey !== "raw" && /^榜单分析汇总_/.test(rest);
-      var base = isReport ? "./data/reports/" : "./data/raw/";
-      return nativeFetch(base + encodeURI(rest) + "?v=" + V, init);
+      var sub = isReport ? "reports/" : "raw/";
+      return nativeFetch("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V, init);
     }
     if (url.indexOf("./data/") === 0 || url.indexOf("data/") === 0) return nativeFetch(input, init);
     if (url.charAt(0) === "/") throw new Error("只读版本：不支持的请求 " + url);

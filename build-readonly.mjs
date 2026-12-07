@@ -106,24 +106,25 @@ if (await exists(rawDir)) {
 // 与服务端一致的排序：未知品类按中文名排序
 categories.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
 
-// 复制 Raw 文件到 docs/data/raw/<品类>/<文件>
+// 不再复制原始 xlsx：前端改用 prepare-data.mjs 生成的 JSON.gz（省 93% 体积）。
+// 这里只统计数量用于 manifest。
 let rawCount = 0;
-for (const cat of categories) {
-  const srcDir = path.join(rawDir, cat.name);
-  const dstDir = path.join(rawOutDir, cat.name);
-  await fs.mkdir(dstDir, { recursive: true });
-  for (const f of cat.all) {
-    await fs.copyFile(path.join(srcDir, f.name), path.join(dstDir, f.name));
-    rawCount++;
-  }
-}
+for (const cat of categories) rawCount += cat.all.length;
 
 // /api/reports?type=榜单-其他 返回 { type, dir, files:[...] }
 const reportFiles = (await describeFiles(outputDir, "")).filter((f) => /\.(xlsx|csv)$/i.test(f.name));
-let reportCount = 0;
-for (const f of reportFiles) {
-  await fs.copyFile(path.join(outputDir, f.name), path.join(reportsOutDir, f.name));
-  reportCount++;
+const reportCount = reportFiles.length;
+
+// 预解析所有 Excel → 紧凑 JSON.gz（去掉未使用的 base64 图片，体积省 ~93%）
+// 用子进程调用，复用工作台的 playwright；前端 readFile 会直接读这些文件。
+console.log("[build] 预解析 Excel 数据…");
+{
+  const { execFileSync } = await import("node:child_process");
+  execFileSync(process.execPath, [path.join(root, "prepare-data.mjs")], {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env },
+  });
 }
 
 // 生成静态数据文件：结构与后端 API 返回一致
@@ -238,8 +239,8 @@ const html = `<!doctype html>
     <div id="toast-root"></div>
     <script src="site-config.js"></script>
     <script src="vendor/lucide.min.js?v=${assetVersion}"></script>
-    <script src="vendor/echarts.min.js?v=${assetVersion}"></script>
     <script src="vendor/jszip.min.js?v=${assetVersion}"></script>
+    <script async src="vendor/echarts.min.js?v=${assetVersion}"></script>
     <script src="workbench-shim.js?v=${assetVersion}"></script>
     <script src="modules/xlsx-reader.js?v=${assetVersion}"></script>
     <script src="modules/xlsx-builder.js?v=${assetVersion}"></script>
@@ -312,9 +313,10 @@ const shimJs = `(function () {
       var rest = prefixed ? parts.slice(1).join("/") : fileParam;
       // 汇总报告：dir=output（或无 dir）且文件名形如 榜单分析汇总_*.xlsx → reports
       // 榜单原始文件：dir=raw → raw
+      // 映射到预解析的 JSON.gz（体积省 93%），由覆盖后的 XlsxReader.readFile 消费
       var isReport = dirKey !== "raw" && /^榜单分析汇总_/.test(rest);
-      var base = isReport ? "./data/reports/" : "./data/raw/";
-      return nativeFetch(base + encodeURI(rest) + "?v=" + V, init);
+      var sub = isReport ? "reports/" : "raw/";
+      return nativeFetch("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V, init);
     }
     if (url.indexOf("./data/") === 0 || url.indexOf("data/") === 0) return nativeFetch(input, init);
     if (url.charAt(0) === "/") throw new Error("只读版本：不支持的请求 " + url);
@@ -397,6 +399,42 @@ const appJs = `(function () {
   var W = window.Workbench;
   var esc = W.esc;
   var $ = W.$;
+
+  // ---------- 覆盖 XlsxReader.readFile：直接读预解析的 JSON.gz ----------
+  // fetch 已被 shim 重定向到 parsed/*.json.gz，这里检测 gzip 魔数并解压。
+  // 若传入的是原始 xlsx（未预解析，兜底），回退到原实现。
+  (function () {
+    var XR = window.XlsxReader;
+    if (!XR) return;
+    var original = XR.readFile.bind(XR);
+    XR.readFile = async function (input) {
+      var buf = input && input.arrayBuffer;
+      if (!(buf instanceof ArrayBuffer) || buf.byteLength < 2) return original(input);
+      var head = new Uint8Array(buf, 0, 2);
+      if (head[0] !== 0x1f || head[1] !== 0x8b) return original(input); // 原始 xlsx，走原解析
+      try {
+        var text = "";
+        if (typeof DecompressionStream === "function") {
+          try {
+            var ds = new DecompressionStream("gzip");
+            var stream = new Blob([buf]).stream().pipeThrough(ds);
+            text = await new Response(stream).text();
+          } catch (e1) { text = ""; }
+        }
+        if (!text) {
+          // Safari 旧版无 DecompressionStream，用已加载的 JSZip.ungzip 兜底
+          if (window.JSZip && typeof window.JSZip.ungzip === "function") {
+            var out = await window.JSZip.ungzip(buf);
+            text = typeof out === "string" ? out : new TextDecoder().decode(out);
+          }
+        }
+        if (text) return JSON.parse(text); // {name, size, sheets:[{name, rows}]}
+        return original(input);
+      } catch (e) {
+        return original(input);
+      }
+    };
+  })();
 
   // ---------- 密码门（同步校验，兼容 Safari） ----------
   function authValid() {
