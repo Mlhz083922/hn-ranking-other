@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>榜单分析 · 其他品类（团队只读站）</title>
+    <link rel="icon" href="favicon.png" type="image/png" />
+    <link rel="stylesheet" href="styles.css?v=4ef527b0a8fe" />
+  </head>
+  <body>
+    <div id="auth-gate" class="auth-gate">
+      <form id="auth-form" class="auth-box">
+        <div class="auth-logo">榜</div>
+        <h1>榜单分析 · 其他品类</h1>
+        <p>团队只读站 · 输入访问密码查看 · 24 小时内免重复验证</p>
+        <input id="auth-pass" type="password" placeholder="访问密码" autocomplete="current-password" />
+        <button class="btn btn-primary" type="submit">进入</button>
+        <p id="auth-error" class="auth-error" hidden>密码错误，请重试</p>
+      </form>
+    </div>
+    <div class="app-shell" id="app-shell" hidden>
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <span class="brand-mark"><img src="favicon.png" alt="" /></span>
+          <div class="brand-text">
+            <strong>榜单分析<br />其他品类</strong>
+            <small>Ranking Analysis<br />Read-only</small>
+          </div>
+        </div>
+        <nav class="side-nav" aria-label="主导航">
+          <button class="nav-group" data-group="ranking">
+            <i data-lucide="BarChart3"></i>
+            <span class="nav-group-label">市场调研</span>
+            <i data-lucide="ChevronDown" class="nav-group-caret"></i>
+          </button>
+          <div class="nav-group-items" data-group-items="ranking">
+            <button class="nav-item is-active" data-view="category-other">
+              <i data-lucide="Layers"></i><span>榜单分析-其他</span>
+            </button>
+          </div>
+        </nav>
+        <div style="padding:14px 16px;border-top:1px solid var(--line);margin-top:auto">
+          <span class="readonly-badge"><i data-lucide="Lock"></i>团队只读 · 数据截至 <span id="built-at"></span></span>
+        </div>
+      </aside>
+      <main class="main" id="main"><div id="view-root"></div></main>
+    </div>
+    <div id="toast-root"></div>
+    <script src="site-config.js"></script>
+    <script src="vendor/lucide.min.js?v=4ef527b0a8fe"></script>
+    <script src="vendor/echarts.min.js?v=4ef527b0a8fe"></script>
+    <script src="vendor/jszip.min.js?v=4ef527b0a8fe"></script>
+    <script src="workbench-shim.js?v=4ef527b0a8fe"></script>
+    <script src="modules/xlsx-reader.js?v=4ef527b0a8fe"></script>
+    <script src="modules/xlsx-builder.js?v=4ef527b0a8fe"></script>
+    <script src="modules/category-compare.js?v=4ef527b0a8fe"></script>
+    <script src="modules/category.js?v=4ef527b0a8fe"></script>
+    <script src="readonly-app.js?v=4ef527b0a8fe"></script>
+  </body>
+</html>
