@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var V = "a5bc011ac8ec";
+  var V = "0ebdeddcfb32";
   var PASSWORD_HASH = "c47ad772ab8141e427d2982db0fd7060cffad4806d218e87d3644fccaf07a461";
   var AUTH_KEY = "hnRankingOtherAuth";
   var W = window.Workbench;
@@ -61,6 +61,34 @@
       $("#view-root").innerHTML = '<div class="empty-state"><p>加载失败：' + esc(e.message) + "</p></div>";
     }
   }
+
+  // ---------- 「刷新」：只重新读取打包好的静态数据源并重绘，不写入/不发布 ----------
+  // 与热搜词团队站的「刷新」一致：重新拉取数据源最新快照，更新构建日期，保留当前 tab。
+  window.refreshReadOnlyData = async function () {
+    var cb = String(Date.now());
+    window.__roCacheBust = cb; // shim 的 withCb() 会给所有数据请求附加该时间戳
+    try {
+      var v = await fetch("./data/version.json?v=" + V + "&cb=" + cb).then(function (r) { return r.json(); });
+      var built = $("#built-at");
+      if (built) built.textContent = (v.builtAt || "").slice(0, 10);
+      // 通过 shim 重新读取索引（带 cb 绕过缓存），随后重绘当前视图
+      await W.api("/api/rankings");
+      await W.api("/api/reports");
+      var root = $("#view-root");
+      var cv = window.CategoryView;
+      if (!cv || !root) throw new Error("视图尚未就绪");
+      var mode = cv.mode || "viewer";
+      cv.render(root, { scope: "other" });
+      var tab = root.querySelector('.seg-tabs button[data-mode="' + mode + '"]');
+      if (tab) tab.click();
+      W.toast("已刷新", "success");
+      return true;
+    } catch (e) {
+      W.toast("刷新失败：" + (e && e.message ? e.message : e), "error");
+      return false;
+    }
+  };
+
   $("#auth-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var pass = $("#auth-pass").value || "";

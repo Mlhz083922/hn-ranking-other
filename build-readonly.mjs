@@ -54,6 +54,35 @@ const publicDir = path.join(workbenchDir, "public");
 for (const name of ["category.js", "category-compare.js", "xlsx-reader.js", "xlsx-builder.js"]) {
   await fs.copyFile(path.join(publicDir, "modules", name), path.join(modulesDir, name));
 }
+
+// ---------- 2b. 只读站「刷新」按钮：仅重新读取静态数据源并重绘，不做任何写操作 ----------
+// 工作台原按钮是「更新团队链接」（发布快照的写操作），只读站里必须换成纯读取刷新。
+// 用 patch() 精确替换，工作台源码变动会立即报错，避免静默产出错误快照。
+{
+  const categoryPath = path.join(modulesDir, "category.js");
+  let categoryJs = await fs.readFile(categoryPath, "utf8");
+  categoryJs = patch(categoryJs,
+    '<i data-lucide="Link2"></i><span>更新团队链接</span>',
+    '<i data-lucide="Link2"></i><span>刷新</span>',
+    "刷新按钮文案（初始渲染）");
+  categoryJs = patch(categoryJs,
+    'btn.innerHTML = `<i data-lucide="Loader" class="spin"></i><span>更新中…</span>`;',
+    'btn.innerHTML = `<i data-lucide="Loader" class="spin"></i><span>刷新中…</span>`;',
+    "刷新按钮文案（进行中）");
+  categoryJs = patch(categoryJs,
+    'btn.innerHTML = `<i data-lucide="Link2"></i><span>更新团队链接</span>`;',
+    'btn.innerHTML = `<i data-lucide="Link2"></i><span>刷新</span>`;',
+    "刷新按钮文案（恢复）");
+  categoryJs = patch(categoryJs,
+    '          const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });',
+    '          if (typeof window.refreshReadOnlyData === "function") {\n' +
+      '            await window.refreshReadOnlyData();\n' +
+      '            return;\n' +
+      '          }\n' +
+      '          const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });',
+    "刷新按钮只读逻辑");
+  await fs.writeFile(categoryPath, categoryJs, "utf8");
+}
 for (const name of ["lucide.min.js", "echarts.min.js", "jszip.min.js"]) {
   const src = path.join(publicDir, "vendor", name);
   if (await exists(src)) await fs.copyFile(src, path.join(vendorDir, name));
@@ -256,6 +285,13 @@ const shimJs = `(function () {
   "use strict";
   var V = "${assetVersion}";
 
+  // 点「刷新」时由 readonly-app.js 设置时间戳，绕过 Pages 的 10 分钟静态缓存，
+  // 确保读到的是数据源当前最新版本（只读取，不写入）。
+  function withCb(url) {
+    var cb = window.__roCacheBust;
+    return cb ? url + (url.indexOf("?") >= 0 ? "&" : "?") + "cb=" + cb : url;
+  }
+
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.from(document.querySelectorAll(s)); }
   function esc(s) {
@@ -291,10 +327,10 @@ const shimJs = `(function () {
     var method = String((options && options.method) || "GET").toUpperCase();
     if (method !== "GET") throw new Error("只读版本：此操作已禁用，仅提供查看");
     if (path.indexOf("/api/rankings?") === 0 || path === "/api/rankings") {
-      return fetch("./data/rankings.json?v=" + V).then(function (r) { return r.json(); });
+      return fetch(withCb("./data/rankings.json?v=" + V)).then(function (r) { return r.json(); });
     }
     if (path.indexOf("/api/reports?") === 0 || path === "/api/reports") {
-      return fetch("./data/reports.json?v=" + V).then(function (r) { return r.json(); });
+      return fetch(withCb("./data/reports.json?v=" + V)).then(function (r) { return r.json(); });
     }
     throw new Error("只读版本：不支持的请求 " + path);
   }
@@ -316,7 +352,7 @@ const shimJs = `(function () {
       // 映射到预解析的 JSON.gz（体积省 93%），由覆盖后的 XlsxReader.readFile 消费
       var isReport = dirKey !== "raw" && /^榜单分析汇总_/.test(rest);
       var sub = isReport ? "reports/" : "raw/";
-      return nativeFetch("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V, init);
+      return nativeFetch(withCb("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V), init);
     }
     if (url.indexOf("./data/") === 0 || url.indexOf("data/") === 0) return nativeFetch(input, init);
     if (url.charAt(0) === "/") throw new Error("只读版本：不支持的请求 " + url);
@@ -454,6 +490,34 @@ const appJs = `(function () {
       $("#view-root").innerHTML = '<div class="empty-state"><p>加载失败：' + esc(e.message) + "</p></div>";
     }
   }
+
+  // ---------- 「刷新」：只重新读取打包好的静态数据源并重绘，不写入/不发布 ----------
+  // 与热搜词团队站的「刷新」一致：重新拉取数据源最新快照，更新构建日期，保留当前 tab。
+  window.refreshReadOnlyData = async function () {
+    var cb = String(Date.now());
+    window.__roCacheBust = cb; // shim 的 withCb() 会给所有数据请求附加该时间戳
+    try {
+      var v = await fetch("./data/version.json?v=" + V + "&cb=" + cb).then(function (r) { return r.json(); });
+      var built = $("#built-at");
+      if (built) built.textContent = (v.builtAt || "").slice(0, 10);
+      // 通过 shim 重新读取索引（带 cb 绕过缓存），随后重绘当前视图
+      await W.api("/api/rankings");
+      await W.api("/api/reports");
+      var root = $("#view-root");
+      var cv = window.CategoryView;
+      if (!cv || !root) throw new Error("视图尚未就绪");
+      var mode = cv.mode || "viewer";
+      cv.render(root, { scope: "other" });
+      var tab = root.querySelector('.seg-tabs button[data-mode="' + mode + '"]');
+      if (tab) tab.click();
+      W.toast("已刷新", "success");
+      return true;
+    } catch (e) {
+      W.toast("刷新失败：" + (e && e.message ? e.message : e), "error");
+      return false;
+    }
+  };
+
   $("#auth-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var pass = $("#auth-pass").value || "";
@@ -525,6 +589,7 @@ GitHub Pages 自动重建，1-3 分钟后网址不变即可见最新数据。
 ## 说明
 
 - 只读版复用工作台原生前端，保留「子类目榜单 / 汇总报告 / 跨期对比」三个查看功能。
+- 页面顶部「刷新」按钮只重新读取已打包的静态数据源并更新视图，**不会修改数据源内容、也不会发布**；要更新站点数据需在工作台执行构建/推送。
 - 上传、新建品类、同步、分析工具、导出等写操作在只读版被禁用。
 - 数据在公开仓库中，请勿放置未公开的敏感经营数据。
 `;

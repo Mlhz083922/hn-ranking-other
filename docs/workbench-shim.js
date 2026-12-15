@@ -1,6 +1,13 @@
 (function () {
   "use strict";
-  var V = "a5bc011ac8ec";
+  var V = "0ebdeddcfb32";
+
+  // 点「刷新」时由 readonly-app.js 设置时间戳，绕过 Pages 的 10 分钟静态缓存，
+  // 确保读到的是数据源当前最新版本（只读取，不写入）。
+  function withCb(url) {
+    var cb = window.__roCacheBust;
+    return cb ? url + (url.indexOf("?") >= 0 ? "&" : "?") + "cb=" + cb : url;
+  }
 
   function $(s) { return document.querySelector(s); }
   function $$(s) { return Array.from(document.querySelectorAll(s)); }
@@ -37,10 +44,10 @@
     var method = String((options && options.method) || "GET").toUpperCase();
     if (method !== "GET") throw new Error("只读版本：此操作已禁用，仅提供查看");
     if (path.indexOf("/api/rankings?") === 0 || path === "/api/rankings") {
-      return fetch("./data/rankings.json?v=" + V).then(function (r) { return r.json(); });
+      return fetch(withCb("./data/rankings.json?v=" + V)).then(function (r) { return r.json(); });
     }
     if (path.indexOf("/api/reports?") === 0 || path === "/api/reports") {
-      return fetch("./data/reports.json?v=" + V).then(function (r) { return r.json(); });
+      return fetch(withCb("./data/reports.json?v=" + V)).then(function (r) { return r.json(); });
     }
     throw new Error("只读版本：不支持的请求 " + path);
   }
@@ -62,7 +69,7 @@
       // 映射到预解析的 JSON.gz（体积省 93%），由覆盖后的 XlsxReader.readFile 消费
       var isReport = dirKey !== "raw" && /^榜单分析汇总_/.test(rest);
       var sub = isReport ? "reports/" : "raw/";
-      return nativeFetch("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V, init);
+      return nativeFetch(withCb("./data/parsed/" + sub + encodeURI(rest) + ".json.gz?v=" + V), init);
     }
     if (url.indexOf("./data/") === 0 || url.indexOf("data/") === 0) return nativeFetch(input, init);
     if (url.charAt(0) === "/") throw new Error("只读版本：不支持的请求 " + url);

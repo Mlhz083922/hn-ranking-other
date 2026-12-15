@@ -134,9 +134,13 @@
       if (teamLinkBtn) teamLinkBtn.addEventListener("click", async () => {
         const btn = teamLinkBtn;
         btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="Loader" class="spin"></i><span>更新中…</span>`;
+        btn.innerHTML = `<i data-lucide="Loader" class="spin"></i><span>刷新中…</span>`;
         W.initIcons(btn);
         try {
+          if (typeof window.refreshReadOnlyData === "function") {
+            await window.refreshReadOnlyData();
+            return;
+          }
           const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });
           const jobId = res.jobId;
           if (!jobId && !(res.job && res.job.ok)) throw new Error(res.error || "无法创建更新任务");
@@ -1829,8 +1833,11 @@
           const statusEl = box.querySelector("#tool-raw-parent-status");
           const renderProgress = (s) => {
             const total = Number(s.totalAsins || 0);
-            const covered = Number(s.covered ?? (total - Number(s.queued || 0)));
-            const pct = total ? Math.min(100, Math.max(0, covered / total * 100)) : 100;
+            // 任务已结束时一律按 100% 显示：sellersprite-fallback 分支完成时不会更新 covered/queued，
+            // 直接用 covered/total 会卡在缓存命中数（如 237/705=34%），误让人以为没跑完
+            const finished = s.state === "done";
+            const covered = finished ? total : Number(s.covered ?? (total - Number(s.queued || 0)));
+            const pct = finished ? 100 : (total ? Math.min(100, Math.max(0, covered / total * 100)) : 100);
             statusEl.innerHTML = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
                 <span>${esc(s.message || "正在处理…")}</span>
