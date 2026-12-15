@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var V = "a9bf61a52e37";
+  var V = "a5bc011ac8ec";
   var PASSWORD_HASH = "c47ad772ab8141e427d2982db0fd7060cffad4806d218e87d3644fccaf07a461";
   var AUTH_KEY = "hnRankingOtherAuth";
   var W = window.Workbench;
