@@ -42,6 +42,15 @@ function patch(source, needle, replacement, label) {
   return source.replace(needle, replacement);
 }
 
+/** 删除两个标记之间的整段代码（含结束标记），用于移除只读版不需要的写操作 */
+function patchBetween(source, startMarker, endMarker, replacement, label) {
+  const start = source.indexOf(startMarker);
+  if (start < 0) throw new Error(`未匹配到替换起点「${label}」，请核对工作台前端源码`);
+  const end = source.indexOf(endMarker, start);
+  if (end < 0) throw new Error(`未匹配到替换终点「${label}」，请核对工作台前端源码`);
+  return source.slice(0, start) + replacement + source.slice(end + endMarker.length);
+}
+
 // ---------- 1. 准备目录 ----------
 await fs.rm(siteDir, { recursive: true, force: true });
 await fs.mkdir(rawOutDir, { recursive: true });
@@ -73,14 +82,16 @@ for (const name of ["category.js", "category-compare.js", "xlsx-reader.js", "xls
     'btn.innerHTML = `<i data-lucide="Link2"></i><span>更新团队链接</span>`;',
     'btn.innerHTML = `<i data-lucide="Link2"></i><span>刷新</span>`;',
     "刷新按钮文案（恢复）");
-  categoryJs = patch(categoryJs,
+  // 整段移除发布任务/轮询/结果弹窗等写操作，只读版只保留一次纯读取刷新
+  categoryJs = patchBetween(categoryJs,
     '          const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });',
-    '          if (typeof window.refreshReadOnlyData === "function") {\n' +
-      '            await window.refreshReadOnlyData();\n' +
-      '            return;\n' +
-      '          }\n' +
-      '          const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });',
+    '          modal.querySelector(\'[data-act="open"]\')?.addEventListener("click", () => window.open(link, "_blank", "noopener"));\n',
+    '          await window.refreshReadOnlyData();\n',
     "刷新按钮只读逻辑");
+  categoryJs = patch(categoryJs,
+    '          W.toast("发布失败：" + (e.message || e), "error");',
+    '          W.toast("刷新失败：" + (e.message || e), "error");',
+    "刷新失败提示");
   await fs.writeFile(categoryPath, categoryJs, "utf8");
 }
 for (const name of ["lucide.min.js", "echarts.min.js", "jszip.min.js"]) {

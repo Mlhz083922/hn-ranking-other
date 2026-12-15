@@ -487,6 +487,44 @@
           "mtime_str": "2026/12/15 11:00:42"
         }
       ]
+    },
+    {
+      "name": "T-Shirts",
+      "path": "/Users/yang/amazon-workbench/data/榜单Data/Raw-其他/T-Shirts",
+      "bsr": [
+        {
+          "name": "BSR(T-Shirts(Current))-100-US-20261214.xlsx",
+          "rel": "T-Shirts/BSR(T-Shirts(Current))-100-US-20261214.xlsx",
+          "size": 591010,
+          "mtime": 1797305380,
+          "mtime_str": "2026/12/15 11:29:40"
+        }
+      ],
+      "new": [
+        {
+          "name": "NEW(T-Shirts(Current))-100-US-20261214.xlsx",
+          "rel": "T-Shirts/NEW(T-Shirts(Current))-100-US-20261214.xlsx",
+          "size": 644356,
+          "mtime": 1797305380,
+          "mtime_str": "2026/12/15 11:29:40"
+        }
+      ],
+      "all": [
+        {
+          "name": "BSR(T-Shirts(Current))-100-US-20261214.xlsx",
+          "rel": "T-Shirts/BSR(T-Shirts(Current))-100-US-20261214.xlsx",
+          "size": 591010,
+          "mtime": 1797305380,
+          "mtime_str": "2026/12/15 11:29:40"
+        },
+        {
+          "name": "NEW(T-Shirts(Current))-100-US-20261214.xlsx",
+          "rel": "T-Shirts/NEW(T-Shirts(Current))-100-US-20261214.xlsx",
+          "size": 644356,
+          "mtime": 1797305380,
+          "mtime_str": "2026/12/15 11:29:40"
+        }
+      ]
     }
   ]
 }

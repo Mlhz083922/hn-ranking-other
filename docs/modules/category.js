@@ -137,66 +137,9 @@
         btn.innerHTML = `<i data-lucide="Loader" class="spin"></i><span>刷新中…</span>`;
         W.initIcons(btn);
         try {
-          if (typeof window.refreshReadOnlyData === "function") {
-            await window.refreshReadOnlyData();
-            return;
-          }
-          const res = await W.api("/api/ranking-other/team-link/update", { method: "POST", body: "{}" });
-          const jobId = res.jobId;
-          if (!jobId && !(res.job && res.job.ok)) throw new Error(res.error || "无法创建更新任务");
-          let job = res.job || null;
-          // 轮询任务状态
-          if (jobId) {
-            for (let i = 0; i < 120; i++) {
-              const s = await W.api("/api/ranking-other/team-link/status");
-              job = s && s.job;
-              if (job && job.done) break;
-              await new Promise((r) => setTimeout(r, 1500));
-            }
-          }
-          if (job && job.done && !job.ok) throw new Error(job.error || "发布失败");
-          const link = "https://mlhz083922.github.io/hn-ranking-other/";
-          const changed = job && job.changed;
-          W.toast(changed ? "团队链接已更新，约 1-3 分钟后可见" : "数据已是最新，无需更新", "success");
-          // 结果弹窗：显示链接、日志、复制/打开
-          const modal = document.createElement("div");
-          modal.className = "modal-mask";
-          modal.innerHTML = `
-            <div class="modal" style="max-width:560px">
-              <div class="modal-head">
-                <h3>团队链接 · 榜单分析-其他</h3>
-                <button class="modal-close" data-close title="关闭">&times;</button>
-              </div>
-              <div class="modal-body">
-                <p style="color:var(--muted);margin:0 0 12px">${W.esc(job?.message || "同步完成")}</p>
-                <p><a href="${link}" target="_blank" rel="noopener">${link}</a></p>
-                <p class="hint" style="color:var(--muted);font-size:12px">访问密码：HN2026（与热搜词团队站一致）</p>
-                ${job && job.log && job.log.length ? `<details style="margin-top:14px">
-                  <summary style="cursor:pointer;font-size:13px;color:var(--muted)">查看更新日志</summary>
-                  <pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.5;max-height:280px;overflow:auto;background:var(--panel-2);padding:10px;border-radius:6px;margin-top:8px">${W.esc(job.log.join("\n\n"))}</pre>
-                </details>` : ""}
-              </div>
-              <div style="display:flex;gap:8px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line)">
-                <button class="btn" data-act="copy"><i data-lucide="Copy"></i>复制链接</button>
-                <button class="btn btn-primary" data-act="open"><i data-lucide="ExternalLink"></i>打开链接</button>
-                <button class="btn" data-close>关闭</button>
-              </div>
-            </div>`;
-          document.body.appendChild(modal);
-          W.initIcons(modal);
-          const close = () => modal.remove();
-          modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
-          modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
-          modal.querySelector('[data-act="copy"]')?.addEventListener("click", () => {
-            if (navigator.clipboard?.writeText) {
-              navigator.clipboard.writeText(link).then(() => W.toast("链接已复制", "success"));
-            } else {
-              W.toast("当前浏览器不支持自动复制，请手动复制", "error");
-            }
-          });
-          modal.querySelector('[data-act="open"]')?.addEventListener("click", () => window.open(link, "_blank", "noopener"));
+          await window.refreshReadOnlyData();
         } catch (e) {
-          W.toast("发布失败：" + (e.message || e), "error");
+          W.toast("刷新失败：" + (e.message || e), "error");
         } finally {
           btn.disabled = false;
           btn.innerHTML = `<i data-lucide="Link2"></i><span>刷新</span>`;
