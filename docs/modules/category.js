@@ -102,7 +102,7 @@
             </div>
             ${isOther
               ? `<button class="btn" id="btn-ranking-other-team-link" title="生成榜单只读快照并发布到团队链接（GitHub Pages），同步后对方即可看到最新数据">
-              <i data-lucide="Link2"></i><span>更新团队链接</span>
+              <i data-lucide="Link2"></i><span>刷新</span>
             </button>`
               : `<button class="btn btn-primary" id="btn-rank-sync" title="从榜单分析库（hn-ranking-analysis）同步每周榜单数据：四个品类 × BSR/NEW，已有数据期自动跳过">
               <i data-lucide="CloudDownload"></i><span>一键同步榜单数据</span>
@@ -195,7 +195,7 @@
           W.toast("发布失败：" + (e.message || e), "error");
         } finally {
           btn.disabled = false;
-          btn.innerHTML = `<i data-lucide="Link2"></i><span>更新团队链接</span>`;
+          btn.innerHTML = `<i data-lucide="Link2"></i><span>刷新</span>`;
           W.initIcons(btn);
         }
       });
