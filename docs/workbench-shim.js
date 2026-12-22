@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var V = "03f0e21f56a4";
+  var V = "a40ce967dea9";
 
   // 点「刷新」时由 readonly-app.js 设置时间戳，绕过 Pages 的 10 分钟静态缓存，
   // 确保读到的是数据源当前最新版本（只读取，不写入）。
